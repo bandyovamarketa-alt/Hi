@@ -30,9 +30,18 @@ data class CuratedModelItem(
     val name: String,
     val subtitle: String,
     val sizeLabel: String,
+    val expectedMinBytes: Long,
     val fileName: String,
     val downloadUrl: String,
     val tags: List<String>
+)
+
+data class DeviceReadiness(
+    val freeStorageBytes: Long = 0L,
+    val totalRamBytes: Long = 0L,
+    val androidVersionLabel: String = "",
+    val primaryAbi: String = "",
+    val is64BitAbi: Boolean = true
 )
 
 data class KlubikPersona(
@@ -55,6 +64,7 @@ object KlubikCatalog {
             name = "Qwen3 0.6B",
             subtitle = "Fast compact open model for everyday offline chat & summaries",
             sizeLabel = "~614 MB",
+            expectedMinBytes = 550L * 1024L * 1024L,
             fileName = "Qwen3-0.6B.litertlm",
             downloadUrl = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
             tags = listOf("Lightweight", "CPU & GPU", "Free Open Weights")
@@ -64,6 +74,7 @@ object KlubikCatalog {
             name = "Gemma 4 E2B",
             subtitle = "Higher-reasoning local model for rich writing, coding & Q&A",
             sizeLabel = "~2.6 GB",
+            expectedMinBytes = 2400L * 1024L * 1024L,
             fileName = "gemma-4-E2B-it.litertlm",
             downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
             tags = listOf("High Quality", "CPU & GPU", "Free Open Weights")

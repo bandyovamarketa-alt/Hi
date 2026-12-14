@@ -104,10 +104,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.ai.AiEngineType
+import com.example.ai.CuratedModelItem
 import com.example.ai.GeminiNanoStatus
 import com.example.ai.KlubikCatalog
 import com.example.ai.KlubikPersona
 import com.example.ai.LiteRtEngineState
+import com.example.ai.ModelTransferState
 import com.example.data.local.ConversationEntity
 import com.example.data.local.KlubikSettings
 import com.example.data.local.MessageEntity
@@ -143,6 +145,8 @@ fun ChatScreen(
     onToggleSpeakMessage: (Long, String) -> Unit,
     onRegenerateMessage: (MessageEntity) -> Unit,
     onDownloadGeminiNano: () -> Unit,
+    onDownloadStarterModel: (CuratedModelItem) -> Unit,
+    onCancelTransfer: () -> Unit,
     onClearNotice: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -238,6 +242,8 @@ fun ChatScreen(
                         onToggleSpeakMessage = onToggleSpeakMessage,
                         onRegenerateMessage = onRegenerateMessage,
                         onDownloadGeminiNano = onDownloadGeminiNano,
+                        onDownloadStarterModel = onDownloadStarterModel,
+                        onCancelTransfer = onCancelTransfer,
                         onShowCopiedToast = {
                             scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
                         }
@@ -300,6 +306,8 @@ fun ChatScreen(
                     onToggleSpeakMessage = onToggleSpeakMessage,
                     onRegenerateMessage = onRegenerateMessage,
                     onDownloadGeminiNano = onDownloadGeminiNano,
+                    onDownloadStarterModel = onDownloadStarterModel,
+                    onCancelTransfer = onCancelTransfer,
                     onShowCopiedToast = {
                         scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
                     }
@@ -335,6 +343,8 @@ private fun ChatWorkspace(
     onToggleSpeakMessage: (Long, String) -> Unit,
     onRegenerateMessage: (MessageEntity) -> Unit,
     onDownloadGeminiNano: () -> Unit,
+    onDownloadStarterModel: (CuratedModelItem) -> Unit,
+    onCancelTransfer: () -> Unit,
     onShowCopiedToast: () -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -387,6 +397,8 @@ private fun ChatWorkspace(
                         onApplyStarter = onApplyStarter,
                         onOpenModels = onOpenModels,
                         onDownloadGeminiNano = onDownloadGeminiNano,
+                        onDownloadStarterModel = onDownloadStarterModel,
+                        onCancelTransfer = onCancelTransfer,
                         modifier = Modifier
                             .widthIn(max = 760.dp)
                             .fillMaxSize()
@@ -580,6 +592,8 @@ private fun EmptyChatWelcome(
     onApplyStarter: (String) -> Unit,
     onOpenModels: () -> Unit,
     onDownloadGeminiNano: () -> Unit,
+    onDownloadStarterModel: (CuratedModelItem) -> Unit,
+    onCancelTransfer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -624,12 +638,15 @@ private fun EmptyChatWelcome(
         Spacer(modifier = Modifier.height(18.dp))
 
         EngineStatusSetupCard(
+            uiState = uiState,
             settings = settings,
             nanoStatus = uiState.geminiNanoStatus,
             liteRtState = liteRtState,
             isEngineReady = isEngineReady,
             activeModelLabel = activeModelLabel,
             onDownloadGeminiNano = onDownloadGeminiNano,
+            onDownloadStarterModel = onDownloadStarterModel,
+            onCancelTransfer = onCancelTransfer,
             onOpenModels = onOpenModels
         )
 
@@ -725,14 +742,21 @@ private fun EmptyChatWelcome(
 
 @Composable
 private fun EngineStatusSetupCard(
+    uiState: KlubikUiState,
     settings: KlubikSettings,
     nanoStatus: GeminiNanoStatus,
     liteRtState: LiteRtEngineState,
     isEngineReady: Boolean,
     activeModelLabel: String,
     onDownloadGeminiNano: () -> Unit,
+    onDownloadStarterModel: (CuratedModelItem) -> Unit,
+    onCancelTransfer: () -> Unit,
     onOpenModels: () -> Unit
 ) {
+    val starterModel = KlubikCatalog.curatedModels.first()
+    val transfer = uiState.transferState
+    val freeMb = uiState.deviceReadiness.freeStorageBytes / (1024L * 1024L)
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = if (isEngineReady) {
@@ -770,11 +794,12 @@ private fun EngineStatusSetupCard(
                     Text(
                         text = when {
                             isEngineReady -> "Ready offline with $activeModelLabel"
+                            transfer is ModelTransferState.InProgress -> transfer.label
                             liteRtState.isLoading -> "Loading local model weights…"
                             nanoStatus is GeminiNanoStatus.Downloading -> "Downloading Gemini Nano to device…"
                             nanoStatus is GeminiNanoStatus.Downloadable && settings.engineType == AiEngineType.GEMINI_NANO ->
                                 "Gemini Nano available to download"
-                            else -> "Activate a local AI model"
+                            else -> "Activate an offline AI model"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
@@ -782,10 +807,19 @@ private fun EngineStatusSetupCard(
                     Text(
                         text = when {
                             isEngineReady -> "Everything you type stays strictly on your device."
+                            transfer is ModelTransferState.InProgress -> {
+                                val mb = transfer.bytesTransferred / (1024.0 * 1024.0)
+                                if (transfer.totalBytes > 0L) {
+                                    val totalMb = transfer.totalBytes / (1024.0 * 1024.0)
+                                    "${"%.1f".format(mb)} MB / ${"%.1f".format(totalMb)} MB — runs 100% offline once saved"
+                                } else {
+                                    "${"%.1f".format(mb)} MB downloaded…"
+                                }
+                            }
                             nanoStatus is GeminiNanoStatus.Unavailable && settings.engineType == AiEngineType.GEMINI_NANO ->
-                                "System Gemini Nano isn't supported on this hardware. Import or download a free .litertlm model to run offline."
+                                "This phone doesn't include built-in Gemini Nano. Download ${starterModel.name} (${starterModel.sizeLabel}) once or open Models & Engine."
                             liteRtState.error != null -> liteRtState.error
-                            else -> "Use built-in Gemini Nano or load an open-weights .litertlm model."
+                            else -> "Use built-in Gemini Nano or save an open-weights .litertlm model on your phone."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -793,12 +827,43 @@ private fun EngineStatusSetupCard(
                 }
             }
 
-            if (liteRtState.isLoading || nanoStatus is GeminiNanoStatus.Downloading) {
+            if (transfer is ModelTransferState.InProgress) {
+                Spacer(modifier = Modifier.height(10.dp))
+                if (transfer.totalBytes > 0L) {
+                    val fraction = (transfer.bytesTransferred.toFloat() / transfer.totalBytes.toFloat()).coerceIn(0f, 1f)
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onCancelTransfer,
+                    modifier = Modifier.testTag("welcome_cancel_transfer_button")
+                ) {
+                    Text("Cancel download")
+                }
+            } else if (liteRtState.isLoading || nanoStatus is GeminiNanoStatus.Downloading) {
                 Spacer(modifier = Modifier.height(10.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else if (!isEngineReady) {
+                if (freeMb > 0L) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Phone free storage: ${if (freeMb >= 1024L) "${"%.1f".format(freeMb / 1024.0)} GB" else "$freeMb MB"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     if (nanoStatus is GeminiNanoStatus.Downloadable) {
                         Button(
                             onClick = onDownloadGeminiNano,
@@ -807,6 +872,15 @@ private fun EngineStatusSetupCard(
                             Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Get Gemini Nano")
+                        }
+                    } else if (uiState.localModels.isEmpty()) {
+                        Button(
+                            onClick = { onDownloadStarterModel(starterModel) },
+                            modifier = Modifier.testTag("welcome_download_starter_button")
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Get ${starterModel.name} (${starterModel.sizeLabel})")
                         }
                     }
                     OutlinedButton(

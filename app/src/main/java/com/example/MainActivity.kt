@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
                                 onToggleSpeakMessage = viewModel::toggleSpeakMessage,
                                 onRegenerateMessage = viewModel::regenerateLastAssistantMessage,
                                 onDownloadGeminiNano = viewModel::downloadGeminiNano,
+                                onDownloadStarterModel = viewModel::downloadCuratedModel,
+                                onCancelTransfer = viewModel::cancelTransfer,
                                 onClearNotice = viewModel::clearNotice
                             )
                         }

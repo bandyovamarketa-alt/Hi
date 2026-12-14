@@ -1,7 +1,10 @@
 package com.example.ai
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.StatFs
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,6 +41,31 @@ class ModelStorageManager(private val context: Context) {
             .readTimeout(60, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+    }
+
+    fun readDeviceReadiness(): DeviceReadiness {
+        val freeBytes = runCatching {
+            StatFs(modelsDir.absolutePath).availableBytes
+        }.getOrDefault(0L)
+
+        val totalRam = runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val memInfo = ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(memInfo)
+            memInfo.totalMem
+        }.getOrDefault(0L)
+
+        val abis = Build.SUPPORTED_ABIS.toList()
+        val primaryAbi = abis.firstOrNull().orEmpty().ifBlank { "unknown" }
+        val is64Bit = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()
+
+        return DeviceReadiness(
+            freeStorageBytes = freeBytes,
+            totalRamBytes = totalRam,
+            androidVersionLabel = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            primaryAbi = primaryAbi,
+            is64BitAbi = is64Bit
+        )
     }
 
     fun listLocalModels(): List<LocalModelFile> {
@@ -126,6 +154,18 @@ class ModelStorageManager(private val context: Context) {
     }.flowOn(Dispatchers.IO)
 
     fun downloadCuratedModel(item: CuratedModelItem): Flow<ModelTransferState> = flow {
+        val availableBytes = runCatching { StatFs(modelsDir.absolutePath).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        if (availableBytes < item.expectedMinBytes) {
+            val neededMb = item.expectedMinBytes / (1024 * 1024)
+            val availMb = availableBytes / (1024 * 1024)
+            emit(
+                ModelTransferState.Failed(
+                    "Not enough free storage for ${item.name} (needs ~$neededMb MB, $availMb MB free)."
+                )
+            )
+            return@flow
+        }
+
         val destFile = File(modelsDir, item.fileName)
         val tempFile = File(modelsDir, "${item.fileName}.downloading.tmp")
         if (tempFile.exists()) tempFile.delete()

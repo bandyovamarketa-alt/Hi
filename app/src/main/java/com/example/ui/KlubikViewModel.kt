@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.ai.AiEngineType
 import com.example.ai.ComputeBackend
 import com.example.ai.CuratedModelItem
+import com.example.ai.DeviceReadiness
 import com.example.ai.GeminiNanoEngine
 import com.example.ai.GeminiNanoStatus
 import com.example.ai.KlubikCatalog
@@ -55,6 +56,7 @@ data class KlubikUiState(
     val attachedImageBitmap: Bitmap? = null,
     val geminiNanoStatus: GeminiNanoStatus = GeminiNanoStatus.Checking,
     val localModels: List<LocalModelFile> = emptyList(),
+    val deviceReadiness: DeviceReadiness = DeviceReadiness(),
     val transferState: ModelTransferState = ModelTransferState.Idle,
     val activeTransferModelId: String? = null,
     val isGenerating: Boolean = false,
@@ -105,8 +107,16 @@ class KlubikViewModel(application: Application) : AndroidViewModel(application) 
 
     fun refreshLocalModelsAndEngines() {
         viewModelScope.launch {
-            val models = withContext(Dispatchers.IO) { modelStorage.listLocalModels() }
-            _uiState.update { it.copy(localModels = models, geminiNanoStatus = GeminiNanoStatus.Checking) }
+            val (models, readiness) = withContext(Dispatchers.IO) {
+                modelStorage.listLocalModels() to modelStorage.readDeviceReadiness()
+            }
+            _uiState.update {
+                it.copy(
+                    localModels = models,
+                    deviceReadiness = readiness,
+                    geminiNanoStatus = GeminiNanoStatus.Checking
+                )
+            }
 
             val nanoStatus = geminiNanoEngine.checkStatus()
             _uiState.update { it.copy(geminiNanoStatus = nanoStatus) }
@@ -370,10 +380,13 @@ class KlubikViewModel(application: Application) : AndroidViewModel(application) 
             modelStorage.importFromUri(uri).collect { progress ->
                 _uiState.update { it.copy(transferState = progress, activeTransferModelId = "import") }
                 if (progress is ModelTransferState.Completed) {
-                    val refreshed = withContext(Dispatchers.IO) { modelStorage.listLocalModels() }
+                    val (refreshed, readiness) = withContext(Dispatchers.IO) {
+                        modelStorage.listLocalModels() to modelStorage.readDeviceReadiness()
+                    }
                     _uiState.update {
                         it.copy(
                             localModels = refreshed,
+                            deviceReadiness = readiness,
                             statusNotice = "Imported ${progress.model.fileName} for offline use.",
                             activeTransferModelId = null
                         )
@@ -397,10 +410,13 @@ class KlubikViewModel(application: Application) : AndroidViewModel(application) 
             modelStorage.downloadCuratedModel(item).collect { progress ->
                 _uiState.update { it.copy(transferState = progress, activeTransferModelId = item.id) }
                 if (progress is ModelTransferState.Completed) {
-                    val refreshed = withContext(Dispatchers.IO) { modelStorage.listLocalModels() }
+                    val (refreshed, readiness) = withContext(Dispatchers.IO) {
+                        modelStorage.listLocalModels() to modelStorage.readDeviceReadiness()
+                    }
                     _uiState.update {
                         it.copy(
                             localModels = refreshed,
+                            deviceReadiness = readiness,
                             statusNotice = "${item.name} is ready offline.",
                             activeTransferModelId = null
                         )
@@ -430,13 +446,16 @@ class KlubikViewModel(application: Application) : AndroidViewModel(application) 
                 liteRtManager.unloadModel()
             }
             val deleted = withContext(Dispatchers.IO) { modelStorage.deleteModel(model.absolutePath) }
-            val refreshed = withContext(Dispatchers.IO) { modelStorage.listLocalModels() }
+            val (refreshed, readiness) = withContext(Dispatchers.IO) {
+                modelStorage.listLocalModels() to modelStorage.readDeviceReadiness()
+            }
             if (settings.value.activeModelPath == model.absolutePath) {
                 prefsRepository.setActiveModelPath(refreshed.firstOrNull()?.absolutePath ?: "")
             }
             _uiState.update {
                 it.copy(
                     localModels = refreshed,
+                    deviceReadiness = readiness,
                     statusNotice = if (deleted) "Removed ${model.fileName}" else "Could not remove file"
                 )
             }

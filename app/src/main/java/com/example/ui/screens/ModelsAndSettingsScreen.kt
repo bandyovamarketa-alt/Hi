@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -29,10 +30,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ai.AiEngineType
 import com.example.ai.ComputeBackend
 import com.example.ai.CuratedModelItem
+import com.example.ai.DeviceReadiness
 import com.example.ai.GeminiNanoStatus
 import com.example.ai.KlubikCatalog
 import com.example.ai.KlubikPersona
@@ -192,6 +198,13 @@ fun ModelsAndSettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                DeviceReadinessCard(
+                    readiness = uiState.deviceReadiness,
+                    hasGeminiNano = uiState.geminiNanoStatus is GeminiNanoStatus.Available
+                )
+
+                ApkInstallGuideCard()
+
                 SectionCard(title = "Active On-Device Engine") {
                     Text(
                         text = "Choose how Klubík runs locally on your phone.",
@@ -454,6 +467,8 @@ fun ModelsAndSettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         KlubikCatalog.curatedModels.forEach { catalogItem ->
                             val alreadyOnDevice = uiState.localModels.any { it.fileName == catalogItem.fileName }
+                            val freeBytes = uiState.deviceReadiness.freeStorageBytes
+                            val lowStorage = freeBytes in 1L until catalogItem.expectedMinBytes
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -492,6 +507,25 @@ fun ModelsAndSettingsScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    if (lowStorage && !alreadyOnDevice) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.WarningAmber,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "Low free space (${formatBytes(freeBytes)} available)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(10.dp))
                                     if (alreadyOnDevice) {
                                         Text(
@@ -502,7 +536,7 @@ fun ModelsAndSettingsScreen(
                                     } else {
                                         Button(
                                             onClick = { onDownloadCuratedModel(catalogItem) },
-                                            enabled = transfer !is ModelTransferState.InProgress,
+                                            enabled = transfer !is ModelTransferState.InProgress && !lowStorage,
                                             modifier = Modifier.testTag("download_model_${catalogItem.id}")
                                         ) {
                                             Icon(
@@ -511,7 +545,9 @@ fun ModelsAndSettingsScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Download once for offline use")
+                                            Text(
+                                                if (lowStorage) "Free up storage first" else "Download once for offline use"
+                                            )
                                         }
                                     }
                                 }
@@ -660,6 +696,162 @@ fun ModelsAndSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceReadinessCard(
+    readiness: DeviceReadiness,
+    hasGeminiNano: Boolean
+) {
+    SectionCard(title = "Device Readiness") {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PhoneAndroid,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = readiness.androidVersionLabel.ifBlank { "Android Device" },
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = if (hasGeminiNano) {
+                        "Ready for system Gemini Nano and local .litertlm models."
+                    } else {
+                        "Compatible with local CPU/GPU .litertlm models."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ReadinessStatChip(
+                label = "Free Space",
+                value = formatBytes(readiness.freeStorageBytes),
+                modifier = Modifier.weight(1f)
+            )
+            ReadinessStatChip(
+                label = "RAM",
+                value = if (readiness.totalRamBytes > 0L) formatBytes(readiness.totalRamBytes) else "—",
+                modifier = Modifier.weight(1f)
+            )
+            ReadinessStatChip(
+                label = "CPU ABI",
+                value = readiness.primaryAbi.ifBlank { "arm64" },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadinessStatChip(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.border(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+            shape = RoundedCornerShape(12.dp)
+        )
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun ApkInstallGuideCard() {
+    var expanded by remember { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                shape = RoundedCornerShape(22.dp)
+            )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Phone APK Install & Offline Checklist",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Steps to install the APK on your Android phone and chat offline",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("toggle_apk_guide_button")
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (expanded) "Collapse install guide" else "Expand install guide"
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
+                    Text(
+                        text = "1. Export & download the APK from Google AI Studio's Settings menu onto your phone.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "2. Open the .apk file from your phone's Files or Downloads app and allow \"Install unknown apps\" if Android prompts.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "3. Inside Klubík, download Qwen3 0.6B (~614 MB) or import a .litertlm model once over Wi-Fi (or activate Gemini Nano on supported flagships).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "4. Once saved on device, turn on Airplane Mode anytime—Klubík runs 100% offline.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
         }
     }
