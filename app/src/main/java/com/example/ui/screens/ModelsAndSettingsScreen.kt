@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -85,6 +86,7 @@ fun ModelsAndSettingsScreen(
     settings: KlubikSettings,
     liteRtState: LiteRtEngineState,
     onNavigateBack: () -> Unit,
+    onOpenWizard: () -> Unit,
     onSelectEngine: (AiEngineType) -> Unit,
     onSelectBackend: (ComputeBackend) -> Unit,
     onRefreshGeminiNano: () -> Unit,
@@ -200,7 +202,8 @@ fun ModelsAndSettingsScreen(
             ) {
                 DeviceReadinessCard(
                     readiness = uiState.deviceReadiness,
-                    hasGeminiNano = uiState.geminiNanoStatus is GeminiNanoStatus.Available
+                    hasGeminiNano = uiState.geminiNanoStatus is GeminiNanoStatus.Available,
+                    onOpenWizard = onOpenWizard
                 )
 
                 ApkInstallGuideCard()
@@ -704,7 +707,8 @@ fun ModelsAndSettingsScreen(
 @Composable
 private fun DeviceReadinessCard(
     readiness: DeviceReadiness,
-    hasGeminiNano: Boolean
+    hasGeminiNano: Boolean,
+    onOpenWizard: () -> Unit
 ) {
     SectionCard(title = "Device Readiness") {
         Row(
@@ -752,6 +756,21 @@ private fun DeviceReadinessCard(
                 value = readiness.primaryAbi.ifBlank { "arm64" },
                 modifier = Modifier.weight(1f)
             )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onOpenWizard,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("open_setup_wizard_button")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Run Offline Setup Wizard")
         }
     }
 }

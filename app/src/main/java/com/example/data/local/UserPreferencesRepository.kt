@@ -27,7 +27,8 @@ data class KlubikSettings(
     val topP: Float = 0.92f,
     val selectedPersonaId: String = "default",
     val customSystemPrompt: String = "",
-    val autoSpeakReplies: Boolean = false
+    val autoSpeakReplies: Boolean = false,
+    val hasCompletedSetupWizard: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -41,6 +42,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SELECTED_PERSONA_ID = stringPreferencesKey("selected_persona_id")
         val CUSTOM_SYSTEM_PROMPT = stringPreferencesKey("custom_system_prompt")
         val AUTO_SPEAK_REPLIES = booleanPreferencesKey("auto_speak_replies")
+        val HAS_COMPLETED_SETUP_WIZARD = booleanPreferencesKey("has_completed_setup_wizard")
     }
 
     val settingsFlow: Flow<KlubikSettings> = context.klubikDataStore.data.map { prefs ->
@@ -61,7 +63,8 @@ class UserPreferencesRepository(private val context: Context) {
             topP = (prefs[Keys.TOP_P] ?: 0.92f).coerceIn(0.1f, 1.0f),
             selectedPersonaId = prefs[Keys.SELECTED_PERSONA_ID] ?: "default",
             customSystemPrompt = prefs[Keys.CUSTOM_SYSTEM_PROMPT] ?: "",
-            autoSpeakReplies = prefs[Keys.AUTO_SPEAK_REPLIES] ?: false
+            autoSpeakReplies = prefs[Keys.AUTO_SPEAK_REPLIES] ?: false,
+            hasCompletedSetupWizard = prefs[Keys.HAS_COMPLETED_SETUP_WIZARD] ?: false
         )
     }
 
@@ -95,5 +98,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoSpeakReplies(enabled: Boolean) {
         context.klubikDataStore.edit { it[Keys.AUTO_SPEAK_REPLIES] = enabled }
+    }
+
+    suspend fun setSetupWizardCompleted(completed: Boolean) {
+        context.klubikDataStore.edit { it[Keys.HAS_COMPLETED_SETUP_WIZARD] = completed }
     }
 }

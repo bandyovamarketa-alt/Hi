@@ -137,6 +137,7 @@ fun ChatScreen(
     onSelectConversation: (Long) -> Unit,
     onDeleteConversation: (Long) -> Unit,
     onOpenModels: () -> Unit,
+    onOpenWizard: () -> Unit,
     onSelectPersona: (KlubikPersona) -> Unit,
     onApplyStarter: (String) -> Unit,
     onAttachImage: (android.net.Uri?) -> Unit,
@@ -230,6 +231,7 @@ fun ChatScreen(
                         onStopGeneration = onStopGeneration,
                         onNewChat = onNewChat,
                         onOpenModels = onOpenModels,
+                        onOpenWizard = onOpenWizard,
                         onSelectPersona = onSelectPersona,
                         onApplyStarter = onApplyStarter,
                         onPickImage = {
@@ -294,6 +296,7 @@ fun ChatScreen(
                     onStopGeneration = onStopGeneration,
                     onNewChat = onNewChat,
                     onOpenModels = onOpenModels,
+                    onOpenWizard = onOpenWizard,
                     onSelectPersona = onSelectPersona,
                     onApplyStarter = onApplyStarter,
                     onPickImage = {
@@ -335,6 +338,7 @@ private fun ChatWorkspace(
     onStopGeneration: () -> Unit,
     onNewChat: () -> Unit,
     onOpenModels: () -> Unit,
+    onOpenWizard: () -> Unit,
     onSelectPersona: (KlubikPersona) -> Unit,
     onApplyStarter: (String) -> Unit,
     onPickImage: () -> Unit,
@@ -396,6 +400,7 @@ private fun ChatWorkspace(
                         onSelectPersona = onSelectPersona,
                         onApplyStarter = onApplyStarter,
                         onOpenModels = onOpenModels,
+                        onOpenWizard = onOpenWizard,
                         onDownloadGeminiNano = onDownloadGeminiNano,
                         onDownloadStarterModel = onDownloadStarterModel,
                         onCancelTransfer = onCancelTransfer,
@@ -591,6 +596,7 @@ private fun EmptyChatWelcome(
     onSelectPersona: (KlubikPersona) -> Unit,
     onApplyStarter: (String) -> Unit,
     onOpenModels: () -> Unit,
+    onOpenWizard: () -> Unit,
     onDownloadGeminiNano: () -> Unit,
     onDownloadStarterModel: (CuratedModelItem) -> Unit,
     onCancelTransfer: () -> Unit,
@@ -647,7 +653,8 @@ private fun EmptyChatWelcome(
             onDownloadGeminiNano = onDownloadGeminiNano,
             onDownloadStarterModel = onDownloadStarterModel,
             onCancelTransfer = onCancelTransfer,
-            onOpenModels = onOpenModels
+            onOpenModels = onOpenModels,
+            onOpenWizard = onOpenWizard
         )
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -751,7 +758,8 @@ private fun EngineStatusSetupCard(
     onDownloadGeminiNano: () -> Unit,
     onDownloadStarterModel: (CuratedModelItem) -> Unit,
     onCancelTransfer: () -> Unit,
-    onOpenModels: () -> Unit
+    onOpenModels: () -> Unit,
+    onOpenWizard: () -> Unit
 ) {
     val starterModel = KlubikCatalog.curatedModels.first()
     val transfer = uiState.transferState
@@ -882,6 +890,14 @@ private fun EngineStatusSetupCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Get ${starterModel.name} (${starterModel.sizeLabel})")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenWizard,
+                        modifier = Modifier.testTag("open_setup_wizard_from_chat_button")
+                    ) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Setup Wizard")
                     }
                     OutlinedButton(
                         onClick = onOpenModels,

@@ -12,6 +12,7 @@ import com.example.ui.KlubikScreen
 import com.example.ui.KlubikViewModel
 import com.example.ui.screens.ChatScreen
 import com.example.ui.screens.ModelsAndSettingsScreen
+import com.example.ui.screens.OfflineSetupWizardScreen
 import com.example.ui.theme.KlubikTheme
 
 class MainActivity : ComponentActivity() {
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
                                 onSelectConversation = viewModel::selectConversation,
                                 onDeleteConversation = viewModel::deleteConversation,
                                 onOpenModels = { viewModel.openScreen(KlubikScreen.MODELS_AND_SETTINGS) },
+                                onOpenWizard = viewModel::launchSetupWizard,
                                 onSelectPersona = viewModel::selectPersona,
                                 onApplyStarter = viewModel::applyQuickPrompt,
                                 onAttachImage = viewModel::attachImageUri,
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
                                 settings = settings,
                                 liteRtState = liteRtState,
                                 onNavigateBack = { viewModel.openScreen(KlubikScreen.CHAT) },
+                                onOpenWizard = viewModel::launchSetupWizard,
                                 onSelectEngine = viewModel::selectEngineType,
                                 onSelectBackend = viewModel::selectComputeBackend,
                                 onRefreshGeminiNano = viewModel::refreshGeminiNanoStatus,
@@ -91,6 +94,28 @@ class MainActivity : ComponentActivity() {
                                 onUpdateSampling = viewModel::updateSampling,
                                 onSetAutoSpeak = viewModel::setAutoSpeak,
                                 onClearAllChats = viewModel::clearAllConversations
+                            )
+                        }
+
+                        KlubikScreen.SETUP_WIZARD -> {
+                            OfflineSetupWizardScreen(
+                                uiState = uiState,
+                                settings = settings,
+                                liteRtState = liteRtState,
+                                isEngineReady = isEngineReady,
+                                activeModelLabel = activeModelLabel,
+                                onSetStep = viewModel::setWizardStep,
+                                onCompleteWizard = viewModel::completeSetupWizard,
+                                onSelectEngine = viewModel::selectEngineType,
+                                onSelectBackend = viewModel::selectComputeBackend,
+                                onDownloadGeminiNano = viewModel::downloadGeminiNano,
+                                onRefreshGeminiNano = viewModel::refreshGeminiNanoStatus,
+                                onImportModelUri = viewModel::importLocalModel,
+                                onDownloadCuratedModel = viewModel::downloadCuratedModel,
+                                onCancelTransfer = viewModel::cancelTransfer,
+                                onActivateLocalModel = viewModel::activateLocalModel,
+                                onSelectPersona = viewModel::selectPersona,
+                                onSetAutoSpeak = viewModel::setAutoSpeak
                             )
                         }
                     }

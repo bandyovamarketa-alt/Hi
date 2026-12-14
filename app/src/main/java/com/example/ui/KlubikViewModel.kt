@@ -46,11 +46,13 @@ import java.io.File
 
 enum class KlubikScreen {
     CHAT,
-    MODELS_AND_SETTINGS
+    MODELS_AND_SETTINGS,
+    SETUP_WIZARD
 }
 
 data class KlubikUiState(
     val currentScreen: KlubikScreen = KlubikScreen.CHAT,
+    val wizardStep: Int = 0,
     val activeConversationId: Long? = null,
     val inputText: String = "",
     val attachedImageBitmap: Bitmap? = null,
@@ -144,11 +146,34 @@ class KlubikViewModel(application: Application) : AndroidViewModel(application) 
                 prefsRepository.setActiveModelPath(fallback)
                 loadLiteRtModel(fallback, currentSettings)
             }
+
+            if (!currentSettings.hasCompletedSetupWizard &&
+                nanoStatus !is GeminiNanoStatus.Available &&
+                models.isEmpty() &&
+                _uiState.value.currentScreen == KlubikScreen.CHAT
+            ) {
+                _uiState.update { it.copy(currentScreen = KlubikScreen.SETUP_WIZARD, wizardStep = 0) }
+            }
         }
     }
 
     fun openScreen(screen: KlubikScreen) {
         _uiState.update { it.copy(currentScreen = screen) }
+    }
+
+    fun launchSetupWizard() {
+        _uiState.update { it.copy(currentScreen = KlubikScreen.SETUP_WIZARD, wizardStep = 0) }
+    }
+
+    fun setWizardStep(step: Int) {
+        _uiState.update { it.copy(wizardStep = step.coerceIn(0, 3)) }
+    }
+
+    fun completeSetupWizard() {
+        viewModelScope.launch {
+            prefsRepository.setSetupWizardCompleted(true)
+            _uiState.update { it.copy(currentScreen = KlubikScreen.CHAT, wizardStep = 0) }
+        }
     }
 
     fun updateInputText(text: String) {
