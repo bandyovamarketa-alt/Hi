@@ -1,0 +1,6 @@
+{
+  "name": "Klubík",
+  "description": "Free, offline, on-device AI assistant powered by local Gemini Nano and LiteRT-LM models.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
